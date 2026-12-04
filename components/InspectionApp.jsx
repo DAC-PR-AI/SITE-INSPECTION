@@ -505,8 +505,8 @@ function CustomerVerificationPhoto({ data, updateField, push }) {
 
       <div className="mt-4">
         {photo ? (
-          <div className="relative max-w-sm rounded-2xl overflow-hidden border border-slate-200 shadow-sm group bg-slate-50">
-            <img src={photo} alt="Customer Verification Photo" className="w-full h-56 object-cover" />
+          <div className="relative max-w-sm rounded-2xl overflow-hidden border border-slate-200 shadow-sm group bg-slate-50 flex items-center justify-center">
+            <img src={photo} alt="Customer Verification Photo" className="w-full max-h-72 object-contain" />
             <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity gap-3">
               <button
                 type="button"

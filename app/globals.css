@@ -217,13 +217,18 @@ button, a, input, select, textarea {
     page-break-before: always;
   }
   .dac-paper-form {
-    display: block !important;
+    display: flex !important;
+    flex-direction: column !important;
     width: 100% !important;
     max-width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
     box-shadow: none !important;
     border: none !important;
+  }
+  .dac-paper-form .break-inside-avoid {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
   .dac-paper-form * {
     -webkit-print-color-adjust: exact !important;

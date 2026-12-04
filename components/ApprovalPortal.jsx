@@ -838,11 +838,11 @@ export default function ApprovalPortal({
                     {(selectedInspection.customerVerificationPhoto || selectedInspection.verificationPhoto || selectedInspection.handoverPhoto) && (
                       <div className="pt-2 border-t border-slate-200">
                         <span className="font-bold text-[11px] text-slate-500 uppercase tracking-wider block mb-1">On-Site Verification Photo:</span>
-                        <div className="h-20 w-32 rounded-lg border border-slate-300 overflow-hidden bg-white shadow-xs">
+                        <div className="inline-flex items-center justify-center max-h-36 max-w-[220px] rounded-lg border border-slate-300 overflow-hidden bg-white shadow-xs p-1">
                           <img
                             src={selectedInspection.customerVerificationPhoto || selectedInspection.verificationPhoto || selectedInspection.handoverPhoto}
                             alt="Customer Verification"
-                            className="w-full h-full object-cover cursor-pointer hover:opacity-90"
+                            className="max-h-32 max-w-full w-auto h-auto object-contain cursor-pointer hover:opacity-90"
                             onClick={() => setLightboxPhoto(selectedInspection.customerVerificationPhoto || selectedInspection.verificationPhoto || selectedInspection.handoverPhoto)}
                           />
                         </div>

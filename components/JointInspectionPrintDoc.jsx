@@ -180,25 +180,28 @@ export default function JointInspectionPrintDoc({ data, inspection }) {
     docData.handoverPhoto ||
     (typeof docData.photos === "object" ? docData.photos?.customerVerification : "") ||
     "";
+  const hasPhoto = Boolean(verificationPhotoUrl);
+  const gapClass = hasPhoto ? "mb-1.5" : "mb-2";
+  const cellPadClass = hasPhoto ? "py-0.5 px-1" : "p-1";
 
   return (
-    <div className="dac-paper-form bg-white text-black font-sans box-border w-full max-w-[820px] mx-auto p-4 sm:p-6 print:p-0 print:max-w-none">
+    <div className="dac-paper-form bg-white text-black font-sans box-border w-full max-w-[820px] mx-auto p-4 sm:p-6 print:p-0 print:max-w-none flex flex-col">
       {/* Top Header Section with Logo */}
-      <div className="flex items-center justify-between mb-2">
+      <div className={`flex items-center justify-between ${gapClass}`}>
         <div className="flex-1" />
         <div className="text-right">
           <div className="flex flex-col items-end">
             <img
               src="/dac-logo.png"
               alt="DAC Developers Logo"
-              className="h-10 sm:h-12 object-contain"
+              className={`${hasPhoto ? "h-9 sm:h-10 print:h-9" : "h-10 sm:h-12"} object-contain`}
             />
           </div>
         </div>
       </div>
 
       {/* Main Title Box */}
-      <div className="border-2 border-black py-1 px-3 mb-2 text-center">
+      <div className={`border-2 border-black py-1 px-3 ${gapClass} text-center`}>
         <h1 className="text-[13px] sm:text-[15px] font-bold tracking-tight uppercase">
           JOINT INSPECTION CHECKLIST FOR KEY HANDOVER ( {inspectionTypeStr} )
         </h1>
@@ -209,11 +212,11 @@ export default function JointInspectionPrintDoc({ data, inspection }) {
         <span>Date: {dateStr}</span>
       </div>
 
-      <div className="mb-2 text-[11px] sm:text-[12px] font-bold">
+      <div className={`${gapClass} text-[11px] sm:text-[12px] font-bold`}>
         <span>DAC {formattedProjectName || "…………………………………………………………………….."}</span>
       </div>
 
-      <div className="flex justify-between items-center mb-2 text-[11px] sm:text-[12px] font-bold">
+      <div className={`flex justify-between items-center ${gapClass} text-[11px] sm:text-[12px] font-bold`}>
         <div>
           <span>CUSTOMER NAME: </span>
           <span className="font-semibold">{customerNameStr}</span>
@@ -225,7 +228,7 @@ export default function JointInspectionPrintDoc({ data, inspection }) {
       </div>
 
       {/* Checklist Table with Background Watermark */}
-      <div className="relative border-2 border-black mb-2">
+      <div className={`relative border-2 border-black ${gapClass} break-inside-avoid`}>
         {/* Faint Watermark behind table */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-0 opacity-15 overflow-hidden">
           <span className="font-black text-[100px] sm:text-[140px] tracking-widest text-[#2563eb]">
@@ -236,10 +239,10 @@ export default function JointInspectionPrintDoc({ data, inspection }) {
         <table className="w-full border-collapse text-[9.5px] sm:text-[10.5px] relative z-10">
           <thead>
             <tr className="border-b-2 border-black bg-white/70">
-              <th className="border-r border-black p-1 text-center font-bold w-[32px] sm:w-[36px]">
+              <th className={`border-r border-black ${cellPadClass} text-center font-bold w-[32px] sm:w-[36px]`}>
                 S.NO
               </th>
-              <th className="border-r border-black p-1 text-center font-bold min-w-[150px] sm:min-w-[170px]">
+              <th className={`border-r border-black ${cellPadClass} text-center font-bold min-w-[150px] sm:min-w-[170px]`}>
                 PARTICULARS
               </th>
               {CHECKLIST_COLS.map((col) => (
@@ -256,10 +259,10 @@ export default function JointInspectionPrintDoc({ data, inspection }) {
           <tbody>
             {CHECKLIST_ROWS.map((row) => (
               <tr key={row.id} className="border-b border-black">
-                <td className="border-r border-black p-1 text-center font-bold">
+                <td className={`border-r border-black ${cellPadClass} text-center font-bold`}>
                   {row.id}
                 </td>
-                <td className="border-r border-black p-1 font-bold text-[9px] sm:text-[10px] leading-tight">
+                <td className={`border-r border-black ${cellPadClass} font-bold text-[9px] sm:text-[10px] leading-tight`}>
                   {row.label}
                 </td>
                 {CHECKLIST_COLS.map((col) => {
@@ -286,15 +289,15 @@ export default function JointInspectionPrintDoc({ data, inspection }) {
 
             {/* Row 12: Remarks (Spanning across row) */}
             <tr className="border-b-0">
-              <td className="border-r border-black p-1 text-center font-bold">
+              <td className={`border-r border-black ${cellPadClass} text-center font-bold`}>
                 12
               </td>
-              <td className="border-r border-black p-1 font-bold text-[9px] sm:text-[10px] leading-tight">
+              <td className={`border-r border-black ${cellPadClass} font-bold text-[9px] sm:text-[10px] leading-tight`}>
                 REMARKS IF ANY
               </td>
               <td
                 colSpan={CHECKLIST_COLS.length}
-                className="p-1 text-left font-medium text-[9px] sm:text-[10px] leading-tight"
+                className={`${cellPadClass} text-left font-medium text-[9px] sm:text-[10px] leading-tight`}
               >
                 {docData.generalRemarks ? (
                   <span className="text-black font-semibold">{docData.generalRemarks}</span>
@@ -308,7 +311,7 @@ export default function JointInspectionPrintDoc({ data, inspection }) {
       </div>
 
       {/* Declaration Paragraph */}
-      <div className="border-2 border-black p-2 mb-2 text-[9px] sm:text-[10px] leading-tight">
+      <div className={`border-2 border-black ${hasPhoto ? "p-1.5" : "p-2"} ${gapClass} text-[9px] sm:text-[10px] leading-tight break-inside-avoid`}>
         <p className="font-bold mb-1 uppercase">
           I/WE HEREBY DONE{" "}
           <span className="underline font-black px-1">
@@ -334,20 +337,24 @@ export default function JointInspectionPrintDoc({ data, inspection }) {
       </div>
 
       {/* Customer Verification Photo */}
-      {verificationPhotoUrl && (
-        <div className="border-2 border-black p-2 mb-2 flex items-center justify-between text-[9px] sm:text-[10px]">
-          <div>
+      {hasPhoto && (
+        <div className={`border-2 border-black p-1.5 sm:p-2 ${gapClass} flex items-center justify-between gap-4 text-[9px] sm:text-[10px] break-inside-avoid overflow-hidden`}>
+          <div className="flex-1 min-w-0">
             <p className="font-bold uppercase mb-0.5">CUSTOMER VERIFICATION PHOTO</p>
-            <p className="text-[8.5px] sm:text-[9px] text-gray-700">Verified proof of executive & customer presence on-site.</p>
+            <p className="text-[8.5px] sm:text-[9px] text-gray-700 leading-snug">Verified proof of executive & customer presence on-site.</p>
           </div>
-          <div className="h-16 w-24 border border-black overflow-hidden flex items-center justify-center bg-gray-50 shrink-0 ml-2">
-            <img src={verificationPhotoUrl} alt="Customer Verification" className="h-full w-full object-cover" />
+          <div className="border border-black flex items-center justify-center bg-white shrink-0 p-0.5">
+            <img
+              src={verificationPhotoUrl}
+              alt="Customer Verification"
+              className="max-h-[88px] sm:max-h-[96px] print:max-h-[90px] max-w-[160px] sm:max-w-[175px] w-auto h-auto object-contain block"
+            />
           </div>
         </div>
       )}
 
       {/* Signature Grid (2 rows x 4 columns) */}
-      <div className="border-2 border-black">
+      <div className="border-2 border-black break-inside-avoid">
         {SIGNATURE_ROWS.map((row, rIdx) => (
           <div
             key={rIdx}
@@ -360,17 +367,19 @@ export default function JointInspectionPrintDoc({ data, inspection }) {
               return (
                 <div
                   key={col.key}
-                  className={`p-1.5 flex flex-col justify-between items-center text-center min-h-[60px] sm:min-h-[72px] ${
+                  className={`p-1.5 flex flex-col justify-between items-center text-center ${
+                    hasPhoto ? "min-h-[54px] sm:min-h-[62px] print:min-h-[54px]" : "min-h-[60px] sm:min-h-[72px]"
+                  } ${
                     cIdx < 3 ? "border-r border-black" : ""
                   }`}
                 >
                   {/* Signature graphic or blank space */}
-                  <div className="flex-1 w-full flex items-center justify-center min-h-[34px] sm:min-h-[42px]">
+                  <div className={`flex-1 w-full flex items-center justify-center ${hasPhoto ? "min-h-[28px] sm:min-h-[34px]" : "min-h-[34px] sm:min-h-[42px]"}`}>
                     {sigInfo?.type === "image" && sigInfo.src ? (
                       <img
                         src={sigInfo.src}
                         alt=""
-                        className="max-h-[32px] sm:max-h-[40px] max-w-[92%] object-contain"
+                        className="max-h-[30px] sm:max-h-[36px] max-w-[92%] object-contain"
                       />
                     ) : sigInfo?.type === "badge" ? (
                       <span className="text-[9px] sm:text-[9.5px] font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-300">
