@@ -1094,7 +1094,7 @@ function LandingScreen({ onStart, onResume, onOpenPortal, projects, projectsErro
 
   const [authTarget, setAuthTarget] = useState("start"); // "start" | "resume" | "login"
   const [authMode, setAuthMode] = useState("number"); // "number" | "google"
-  const [authName, setAuthName] = useState("Raj");
+  const [authName, setAuthName] = useState("");
   const [authNumber, setAuthNumber] = useState("");
   const [googleCredential, setGoogleCredential] = useState("");
 
@@ -1178,7 +1178,7 @@ function LandingScreen({ onStart, onResume, onOpenPortal, projects, projectsErro
           if (push) push(`Signed in as ${data.user?.name || data.role}. Choose Project & Unit to begin.`, "success");
         }
       } else {
-        setPasswordError(data.error || "Authentication failed. Please check your credentials against the SECOND SHEET.");
+        setPasswordError(data.error || "Authentication failed. Please check your credentials.");
       }
     } catch {
       setPasswordError("Authentication failed. Please check your connection.");
@@ -1218,7 +1218,7 @@ function LandingScreen({ onStart, onResume, onOpenPortal, projects, projectsErro
         fetchSession();
         onOpenPortal({ role: data.role || portalRole, userName: data.user?.name || portalName.trim() || data.role, user: data.user });
       } else {
-        setPortalError(data.error || "Authentication failed. Please verify your password in the SECOND SHEET.");
+        setPortalError(data.error || "Authentication failed. Please verify your password.");
       }
     } catch (err) {
       setPortalError(err.message || "Authentication failed. Please check your connection.");
@@ -1547,7 +1547,7 @@ function LandingScreen({ onStart, onResume, onOpenPortal, projects, projectsErro
                   {authTarget === "resume"
                     ? "Only Admin & Technical Executive can resume and submit inspections"
                     : authTarget === "login"
-                    ? "Sign in with password from Column G of the SECOND SHEET"
+                    ? "Sign in with your assigned role password"
                     : "Only Admin & Technical Executive can start inspections"}
                 </p>
               </div>
@@ -1584,7 +1584,7 @@ function LandingScreen({ onStart, onResume, onOpenPortal, projects, projectsErro
                       type="text"
                       value={authName}
                       onChange={(e) => { setAuthName(e.target.value); setPasswordError(""); }}
-                      placeholder="e.g. Raj"
+                      placeholder="Enter your full name"
                       autoFocus
                       className="w-full text-xs font-body rounded-xl border border-slate-200 p-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-300"
                     />
@@ -1595,10 +1595,10 @@ function LandingScreen({ onStart, onResume, onOpenPortal, projects, projectsErro
                       type="password"
                       value={authNumber}
                       onChange={(e) => { setAuthNumber(e.target.value); setPasswordError(""); }}
-                      placeholder="e.g. TechExec@1001"
+                      placeholder="Enter your assigned password"
                       className="w-full text-xs font-mono rounded-xl border border-slate-200 p-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-300"
                     />
-                    <p className="text-[10px] text-slate-400 mt-1">Found in Column G of the SECOND SHEET (Users tab)</p>
+                    <p className="text-[10px] text-slate-400 mt-1">Use the password assigned to your role</p>
                   </div>
                 </>
               ) : (
@@ -1660,7 +1660,7 @@ function LandingScreen({ onStart, onResume, onOpenPortal, projects, projectsErro
               </div>
               <div>
                 <h3 className="font-display font-bold text-lg text-slate-900">Portal Login</h3>
-                <p className="font-body text-xs text-slate-500">Sign in with password from SECOND SHEET</p>
+                <p className="font-body text-xs text-slate-500">Sign in with your assigned role password</p>
               </div>
             </div>
 
@@ -1690,14 +1690,14 @@ function LandingScreen({ onStart, onResume, onOpenPortal, projects, projectsErro
                   type="text"
                   value={portalName}
                   onChange={(e) => { setPortalName(e.target.value); setPortalError(""); }}
-                  placeholder="e.g. Raj or admin@dac.com"
+                  placeholder="Enter your name or email"
                   className="w-full text-xs font-body rounded-xl border border-slate-200 p-2.5 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-300"
                 />
               </div>
 
               <div>
                 <label className="font-body text-xs font-semibold text-slate-700 mb-1 block">
-                  Password (from SECOND SHEET) <span className="text-rose-500">*</span>
+                  Password <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="password"
@@ -1707,7 +1707,7 @@ function LandingScreen({ onStart, onResume, onOpenPortal, projects, projectsErro
                   autoFocus
                   className="w-full text-xs font-mono rounded-xl border border-slate-200 p-2.5 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-300"
                 />
-                <p className="text-[10px] text-slate-400 mt-1">Verified against Column G in the SECOND SHEET (Users tab)</p>
+                <p className="text-[10px] text-slate-400 mt-1">Use the password assigned to your account</p>
               </div>
 
               {portalError && (
@@ -1831,7 +1831,7 @@ function InspectionForm({ data, setData, onBack, onSubmitted, push, siteEngineer
   // Creator Re-authentication Modal (Admin / Technical Executive)
   const [showCreatorAuthModal, setShowCreatorAuthModal] = useState(false);
   const [creatorAuthMode, setCreatorAuthMode] = useState("number"); // "number" | "google"
-  const [creatorAuthName, setCreatorAuthName] = useState("Raj");
+  const [creatorAuthName, setCreatorAuthName] = useState("");
   const [creatorAuthPassword, setCreatorAuthPassword] = useState("");
   const [creatorAuthGoogleToken, setCreatorAuthGoogleToken] = useState("");
   const [creatorAuthError, setCreatorAuthError] = useState("");
@@ -1967,7 +1967,7 @@ function InspectionForm({ data, setData, onBack, onSubmitted, push, siteEngineer
       });
       const authData = await res.json();
       if (!res.ok || !authData.ok) {
-        setCreatorAuthError(authData.error || "Authentication failed. Please check your credentials against the SECOND SHEET.");
+        setCreatorAuthError(authData.error || "Authentication failed. Please check your credentials.");
         setVerifyingCreatorAuth(false);
         return;
       }
@@ -2520,7 +2520,7 @@ function InspectionForm({ data, setData, onBack, onSubmitted, push, siteEngineer
                       type="text"
                       value={creatorAuthName}
                       onChange={(e) => { setCreatorAuthName(e.target.value); setCreatorAuthError(""); }}
-                      placeholder="e.g. Raj"
+                      placeholder="Enter your full name"
                       autoFocus
                       className="w-full text-xs font-body rounded-xl border border-slate-200 p-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-300"
                     />
@@ -2531,10 +2531,10 @@ function InspectionForm({ data, setData, onBack, onSubmitted, push, siteEngineer
                       type="password"
                       value={creatorAuthPassword}
                       onChange={(e) => { setCreatorAuthPassword(e.target.value); setCreatorAuthError(""); }}
-                      placeholder="e.g. TechExec@1001"
+                      placeholder="Enter your assigned password"
                       className="w-full text-xs font-mono rounded-xl border border-slate-200 p-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-300"
                     />
-                    <p className="text-[10px] text-slate-400 mt-1">Found in Column G of the SECOND SHEET (Users tab)</p>
+                    <p className="text-[10px] text-slate-400 mt-1">Use the password assigned to your role</p>
                   </div>
                 </>
               ) : (
@@ -2779,7 +2779,7 @@ export default function InspectionApp() {
     });
     setResuming(true);
     try {
-      const url = `/api/draft?inspectionId=${encodeURIComponent(inspectionId)}&passcode=${encodeURIComponent(siteEngineerPasscode)}`;
+      const url = `/api/draft?inspectionId=${encodeURIComponent(inspectionId)}`;
       const res = await fetch(url);
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "Draft not found");

@@ -10,6 +10,7 @@ import {
 } from "../../../lib/auth";
 import { checkRateLimit, recordFailedAttempt, clearRateLimit, getClientIp } from "../../../lib/rateLimit";
 import { createSessionCookie, clearSessionCookie, getSessionUser } from "../../../lib/session";
+import { isUsingSheets } from "../../../lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -171,8 +172,14 @@ export async function POST(req) {
       return res;
     }
 
-    // ── PATH 4: Field Staff free-text login ────────────────────────────────
+    // ── PATH 4: Field Staff free-text login (disabled when Google Sheets auth is active) ──
     if (fieldName && fieldRole) {
+      if (isUsingSheets()) {
+        return NextResponse.json(
+          { ok: false, error: "Passwordless field login is disabled. Please sign in with your assigned password." },
+          { status: 403 }
+        );
+      }
       if (!isFieldStaffRole(fieldRole)) {
         return NextResponse.json(
           { ok: false, error: `"${fieldRole}" is not a field staff role. Use password login instead.` },

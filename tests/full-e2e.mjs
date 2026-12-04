@@ -238,6 +238,7 @@ async function runFullE2ETestSuite() {
       projectName: "DAC Aspire Heights",
       unitNumber: "A-101",
       customerName: "Draft Customer",
+      workflowStatus: "COMPLETED",
       signatures: {
         customer: { dataUrl: TINY_PNG, signer: "Priya", status: "signed" },
         technicalExecutive: { dataUrl: TINY_PNG, signer: "Raj", status: "signed" },
@@ -246,7 +247,7 @@ async function runFullE2ETestSuite() {
         {
           userId: "U001",
           userNumber: "1001",
-          userName: "Raj",
+          userName: "ForgedUser",
           role: "Technical Executive",
           action: "Draft Saved",
           timestamp: "19/09/2026 10:00",
@@ -264,8 +265,8 @@ async function runFullE2ETestSuite() {
   assert(anonDraftData?.signatures?.customer?.status === "signed", "Anonymous draft preserves signature status marker");
   assert(!anonDraftData?.signatures?.customer?.dataUrl, "Anonymous draft REDACTS base64 customer signature image dataUrl");
   assert(!anonDraftData?.signatures?.technicalExecutive?.dataUrl, "Anonymous draft REDACTS base64 technicalExecutive signature dataUrl");
-  assert(anonDraftData?.approvalHistory?.[0]?.userName === "", "Anonymous draft DROPS approvalHistory userName");
-  assert(anonDraftData?.approvalHistory?.[0]?.userId === "", "Anonymous draft DROPS approvalHistory userId");
+  assert(anonDraftData?.workflowStatus === "DRAFT", "POST /api/draft ignores client-forged workflowStatus");
+  assert((anonDraftData?.approvalHistory || []).length === 0, "POST /api/draft ignores client-forged approvalHistory");
 
   // Authenticated draft read (Full data check)
   const authDraftRes = await api(`/api/draft?inspectionId=${encodeURIComponent(testDraftId)}`, {
@@ -276,11 +277,10 @@ async function runFullE2ETestSuite() {
   const custSig = authDraftData?.signatures?.customer;
   const custSigUrl = typeof custSig === "string" ? custSig : custSig?.dataUrl;
   assert(custSigUrl === TINY_PNG, "Authenticated GET /api/draft returns full signature image data");
-  assert(authDraftData?.approvalHistory?.[0]?.userName === "Raj", "Authenticated GET /api/draft returns full audit user details");
 
   // ── 5. PHOTOS UPLOAD API ───────────────────────────────────────────────────
-  console.log("\n5. Testing /api/photos/upload (Validation, MIME Types, Oversize)...");
-  const validPhotoRes = await api("/api/photos/upload", {
+  console.log("\n5. Testing /api/photos/upload (Auth, Validation, MIME Types, Oversize)...");
+  const unauthPhotoRes = await api("/api/photos/upload", {
     method: "POST",
     body: {
       inspectionId: testDraftId,
@@ -290,11 +290,25 @@ async function runFullE2ETestSuite() {
       dataUrl: TINY_PNG,
     },
   });
-  assert(validPhotoRes.status === 200 && validPhotoRes.json?.ok, "POST /api/photos/upload with valid payload returns 200");
+  assert(unauthPhotoRes.status === 401, "POST /api/photos/upload without session returns 401");
+
+  const validPhotoRes = await api("/api/photos/upload", {
+    method: "POST",
+    body: {
+      inspectionId: testDraftId,
+      photoType: "pass",
+      itemId: 1,
+      areaKey: "living",
+      dataUrl: TINY_PNG,
+    },
+    cookie: sessions.techExec,
+  });
+  assert(validPhotoRes.status === 200 && validPhotoRes.json?.ok, "POST /api/photos/upload with valid payload & session returns 200");
 
   const missingPhotoRes = await api("/api/photos/upload", {
     method: "POST",
     body: { inspectionId: testDraftId },
+    cookie: sessions.techExec,
   });
   assert(missingPhotoRes.status === 400, "POST /api/photos/upload with missing dataUrl returns 400");
 
@@ -304,6 +318,7 @@ async function runFullE2ETestSuite() {
       inspectionId: testDraftId,
       dataUrl: "data:text/plain;base64,SGVsbG8gV29ybGQ=",
     },
+    cookie: sessions.techExec,
   });
   assert(invalidMimeRes.status === 400, "POST /api/photos/upload with invalid MIME type returns 400");
 

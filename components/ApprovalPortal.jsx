@@ -138,7 +138,7 @@ export default function ApprovalPortal({
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Authentication failed. Please verify your password in the SECOND SHEET.");
+        throw new Error(data.error || "Authentication failed. Please verify your password.");
       }
 
       const assignedRole = data.role || selectedRole;
@@ -881,7 +881,7 @@ export default function ApprovalPortal({
                 <div>
                   <h3 className="font-display font-bold text-lg text-slate-900">{selectedRole} Verification</h3>
                   <p className="font-body text-xs text-slate-500">
-                    Sign in with password from SECOND SHEET
+                    Sign in with your assigned role password
                   </p>
                 </div>
               </div>
@@ -901,14 +901,14 @@ export default function ApprovalPortal({
                     type="text"
                     value={userName}
                     onChange={(e) => setUserName(e.target.value)}
-                    placeholder="e.g. Raj or admin@dac.com"
+                    placeholder="Enter your name or email"
                     className="w-full text-xs font-body rounded-xl border border-slate-200 p-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-300"
                   />
                 </div>
 
                 <div>
                   <label className="font-body text-xs font-semibold text-slate-700 mb-1.5 block">
-                    Password (from SECOND SHEET) <span className="text-rose-500">*</span>
+                    Password <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="password"
@@ -917,11 +917,11 @@ export default function ApprovalPortal({
                       setRoleAuthPin(e.target.value);
                       setRoleAuthError("");
                     }}
-                    placeholder={isAdmin ? "Google Token or Admin Password" : "e.g. TechExec@1001"}
+                    placeholder={isAdmin ? "Admin Password or Google Token" : "Enter your assigned password"}
                     autoFocus
                     className="w-full text-sm font-mono rounded-xl border border-slate-200 p-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-300"
                   />
-                  <p className="text-[10px] text-slate-400 mt-1">Verified against Column G in the SECOND SHEET (Users tab)</p>
+                  <p className="text-[10px] text-slate-400 mt-1">Use the password assigned to your role</p>
                 </div>
 
                 <div className="flex justify-end gap-2 pt-1">

@@ -7,6 +7,8 @@ import { sanitizeInspectionPayload } from "../../../lib/security";
 import { getInspection } from "../../../lib/store";
 import crypto from "crypto";
 
+export const dynamic = "force-dynamic";
+
 /**
  * Roles that are permitted to CREATE / SUBMIT an inspection.
  * ONLY Admin and Technical Executive may start an inspection.
@@ -90,6 +92,24 @@ export async function POST(request) {
     // so keep whatever is already stored and ignore any client-supplied ones.
     const SPOT_SIGNATURE_KEYS = ["technicalExecutive", "customer"];
     const existingRecord = await getInspection(data.inspectionId).catch(() => null);
+
+    const LOCKED_SUBMIT_STATES = [
+      WORKFLOW_STATES.QA_QC_APPROVED,
+      WORKFLOW_STATES.PROJECT_MANAGER_PENDING,
+      WORKFLOW_STATES.PROJECT_MANAGER_APPROVED,
+      WORKFLOW_STATES.MANAGER_TECHNICAL_PENDING,
+      WORKFLOW_STATES.MANAGER_TECHNICAL_APPROVED,
+      WORKFLOW_STATES.GM_HUG_PENDING,
+      WORKFLOW_STATES.GM_HUG_APPROVED,
+      WORKFLOW_STATES.VP_HUG_PENDING,
+      WORKFLOW_STATES.COMPLETED,
+    ];
+    if (existingRecord && LOCKED_SUBMIT_STATES.includes(existingRecord.workflowStatus)) {
+      return NextResponse.json(
+        { error: `Cannot re-submit inspection while in status ${existingRecord.workflowStatus}.` },
+        { status: 403 }
+      );
+    }
     const trustedSignatures = {};
     for (const [key, value] of Object.entries(existingRecord?.signatures || {})) {
       if (!SPOT_SIGNATURE_KEYS.includes(key)) trustedSignatures[key] = value;

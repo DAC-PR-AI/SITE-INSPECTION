@@ -3,6 +3,9 @@ import { upsertInspection, getInspection, backendName } from "../../../lib/store
 import { getSessionUser } from "../../../lib/session";
 import { checkRateLimit, recordFailedAttempt, clearRateLimit, getClientIp } from "../../../lib/rateLimit";
 import { sanitizeInspectionPayload } from "../../../lib/security";
+import { WORKFLOW_STATES } from "../../../lib/workflow";
+
+export const dynamic = "force-dynamic";
 
 /**
  * /api/draft — Save an in-progress inspection (autosave / partial).
@@ -48,9 +51,43 @@ export async function POST(request) {
 
     await clearRateLimit(ip, "DRAFT_WRITE");
 
-    // Strip passcode from data before storing
-    const { passcode: _p, ...cleanData } = data;
-    const result = await upsertInspection(cleanData, { submitting: false });
+    // Guard against overwriting completed inspections or forging workflow state/signatures/audit logs
+    const existingRecord = await getInspection(data.inspectionId).catch(() => null);
+    if (existingRecord && existingRecord.workflowStatus === WORKFLOW_STATES.COMPLETED) {
+      return NextResponse.json(
+        { error: "Cannot modify a completed inspection via draft save." },
+        { status: 403 }
+      );
+    }
+
+    const SPOT_SIGNATURE_KEYS = ["technicalExecutive", "customer"];
+    const trustedSignatures = {};
+    for (const [key, value] of Object.entries(existingRecord?.signatures || {})) {
+      if (!SPOT_SIGNATURE_KEYS.includes(key)) trustedSignatures[key] = value;
+    }
+    for (const key of SPOT_SIGNATURE_KEYS) {
+      if (data.signatures?.[key]) trustedSignatures[key] = data.signatures[key];
+      else if (existingRecord?.signatures?.[key]) trustedSignatures[key] = existingRecord.signatures[key];
+    }
+
+    // Strip passcode and server-authoritative workflow/audit fields from client payload
+    const {
+      passcode: _p,
+      workflowStatus: _ws,
+      approvalHistory: _ah,
+      latestAuditRecord: _lar,
+      ...cleanData
+    } = data;
+
+    const safeDraftData = {
+      ...cleanData,
+      signatures: trustedSignatures,
+      workflowStatus: existingRecord?.workflowStatus || WORKFLOW_STATES.DRAFT,
+      approvalHistory: Array.isArray(existingRecord?.approvalHistory) ? existingRecord.approvalHistory : [],
+      ...(existingRecord?.latestAuditRecord ? { latestAuditRecord: existingRecord.latestAuditRecord } : {}),
+    };
+
+    const result = await upsertInspection(safeDraftData, { submitting: false });
     return NextResponse.json({ ...result, backend: backendName });
   } catch (err) {
     console.error("[draft] POST error:", err);
@@ -112,10 +149,22 @@ export async function GET(request) {
         };
       });
 
+      const redactedLatest = data.latestAuditRecord
+        ? {
+            ...data.latestAuditRecord,
+            userId: "",
+            userNumber: "",
+            userName: "",
+            actorName: "",
+            email: "",
+          }
+        : undefined;
+
       const redactedData = {
         ...data,
         signatures: redactedSignatures,
         approvalHistory: redactedHistory,
+        ...(redactedLatest ? { latestAuditRecord: redactedLatest } : {}),
       };
 
       return NextResponse.json({ data: redactedData, backend: backendName });

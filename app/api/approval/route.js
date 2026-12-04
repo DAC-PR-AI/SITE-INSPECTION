@@ -59,6 +59,17 @@ export async function GET(req) {
 export async function POST(req) {
   try {
     const ip = getClientIp(req);
+
+    // Rate limit check on approval/override attempts
+    const { limited, resetInMs } = await checkRateLimit(ip, "APPROVAL_POST", 200);
+    if (limited) {
+      const minutes = Math.ceil(resetInMs / 60000);
+      return NextResponse.json(
+        { error: `Too many approval attempts. Try again in ${minutes} minute(s).` },
+        { status: 429 }
+      );
+    }
+
     let body;
     try {
       body = await req.json();
@@ -78,8 +89,11 @@ export async function POST(req) {
       return NextResponse.json({ error: "Signature payload exceeds maximum allowed size." }, { status: 413 });
     }
 
-    if (signature && typeof signature === "string" && signature.startsWith("data:") && !signature.startsWith("data:image/")) {
-      return NextResponse.json({ error: "Invalid signature format." }, { status: 400 });
+    if (signature && typeof signature === "string" && signature.startsWith("data:")) {
+      const allowedSigPrefix = /^data:image\/(png|jpeg|jpg|webp);base64,/i;
+      if (!allowedSigPrefix.test(signature)) {
+        return NextResponse.json({ error: "Invalid signature image format. Only PNG, JPEG, or WEBP allowed." }, { status: 400 });
+      }
     }
 
     // ── Authentication (Session or Role Passcode fallback) ───────────────
@@ -102,6 +116,7 @@ export async function POST(req) {
     }
 
     if (!sessionUser) {
+      await recordFailedAttempt(ip, "APPROVAL_POST");
       return NextResponse.json(
         { error: "Authentication required. Please log in to the portal." },
         { status: 401 }
@@ -109,7 +124,7 @@ export async function POST(req) {
     }
 
     const role = sessionUser.role;
-    const userName = bodyUserName || sessionUser.name || role;
+    const userName = sessionUser.name || role;
     const roleConfig = getRoleConfig(role);
 
     if (!roleConfig) {
@@ -137,7 +152,19 @@ export async function POST(req) {
     }
 
     if (isAdminOverride) {
-      const overrideTarget = targetStatus || (comments.includes("to ") ? comments.split("to ")[1].split("]")[0].trim() : currentStatus);
+      const parsedFromComment =
+        typeof comments === "string" && comments.includes("to ")
+          ? (comments.split("to ")[1] || "").split("]")[0].trim()
+          : "";
+      const overrideTarget = targetStatus || parsedFromComment || currentStatus;
+      const validWorkflowStates = Object.values(WORKFLOW_STATES);
+      if (!validWorkflowStates.includes(overrideTarget)) {
+        return NextResponse.json(
+          { error: `Invalid targetStatus for admin override: "${overrideTarget}".` },
+          { status: 400 }
+        );
+      }
+
       const auditRecord = createAuditRecord({
         inspectionId,
         projectName: inspection.projectName || "",
@@ -157,6 +184,7 @@ export async function POST(req) {
       inspection.approvalHistory.push(auditRecord);
 
       inspection.workflowStatus = overrideTarget;
+      inspection.status = overrideTarget;
       inspection.latestAuditRecord = auditRecord;
 
       await upsertInspection(inspection, { submitting: overrideTarget !== WORKFLOW_STATES.DRAFT });

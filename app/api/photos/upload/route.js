@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { uploadPhotoToDrive } from "../../../../lib/drive";
-import { checkRateLimit, recordFailedAttempt, clearRateLimit, getClientIp } from "../../../../lib/rateLimit";
+import { checkRateLimit, recordFailedAttempt, getClientIp } from "../../../../lib/rateLimit";
 import { sanitizeIdentifier, validateImageDataUrl } from "../../../../lib/security";
+import { getSessionUser } from "../../../../lib/session";
+
+export const dynamic = "force-dynamic";
 
 /**
  * /api/photos/upload - Secure photo upload endpoint
@@ -23,6 +26,16 @@ export async function POST(request) {
       return NextResponse.json(
         { error: `Upload rate limit exceeded. Please try again in ${minutes} minute(s).` },
         { status: 429 }
+      );
+    }
+
+    // Verify authenticated session before allowing Drive uploads
+    const sessionUser = getSessionUser(request);
+    if (!sessionUser) {
+      await recordFailedAttempt(ip, "PHOTO_UPLOAD");
+      return NextResponse.json(
+        { error: "Authentication required to upload photos." },
+        { status: 401 }
       );
     }
 
@@ -62,6 +75,9 @@ export async function POST(request) {
     } else if (safePhotoType === "fail" || safePhotoType === "pass") {
       filename = `${safeInspectionId}_${safePhotoType}_item${safeItemId}_${safeAreaKey}_${timestamp}.jpg`;
     }
+
+    // Count every upload request against the rate limit window
+    await recordFailedAttempt(ip, "PHOTO_UPLOAD");
 
     const result = await uploadPhotoToDrive({ filename, dataUrl, project, unit });
 
