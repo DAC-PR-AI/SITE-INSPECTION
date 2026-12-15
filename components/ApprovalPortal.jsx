@@ -43,6 +43,7 @@ export default function ApprovalPortal({
   const [filterProject, setFilterProject] = useState("ALL");
   const [filterStatusDropdown, setFilterStatusDropdown] = useState("ALL");
   const [filterPendingRole, setFilterPendingRole] = useState("ALL");
+  const [filterRemarkResolution, setFilterRemarkResolution] = useState("ALL");
 
   // Role Login & Session Auth state
   const [authenticatedRoles, setAuthenticatedRoles] = useState(initialAuthenticated ? { [initialRole]: true } : {});
@@ -60,6 +61,9 @@ export default function ApprovalPortal({
   const [passcode, setPasscode] = useState("");
   const [actionError, setActionError] = useState("");
   const [submittingAction, setSubmittingAction] = useState(false);
+  const [exportingRemarks, setExportingRemarks] = useState(false);
+  const [resolutionNoteInput, setResolutionNoteInput] = useState("");
+  const [updatingResolution, setUpdatingResolution] = useState(false);
 
   const isAdmin = selectedRole === "Admin";
 
@@ -93,13 +97,23 @@ export default function ApprovalPortal({
     }
   }
 
+  function getLocalDateTag() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
   async function handleOpenInspection(i) {
     if (!i) {
       setSelectedInspection(null);
+      setResolutionNoteInput("");
       return;
     }
     // Optimistically set the inspection summary immediately
     setSelectedInspection(i);
+    setResolutionNoteInput(i.remarkResolution?.resolutionNote || "");
 
     // Fetch full inspection object including real base64 signature images from the Google Sheets Signatures tab
     try {
@@ -107,9 +121,96 @@ export default function ApprovalPortal({
       const body = await res.json();
       if (body.inspection) {
         setSelectedInspection(body.inspection);
+        setResolutionNoteInput(body.inspection.remarkResolution?.resolutionNote || "");
       }
     } catch (err) {
       console.warn("Failed to fetch full inspection signatures:", err);
+    }
+  }
+
+  async function handleExportRemarksExcel(inspectionId = null) {
+    if (!isAdmin || exportingRemarks) return;
+    setExportingRemarks(true);
+    setActionError("");
+    try {
+      const dateTag = getLocalDateTag();
+      const params = new URLSearchParams();
+      params.set("clientDate", dateTag);
+      if (inspectionId) {
+        params.set("inspectionId", inspectionId);
+      } else {
+        if (filterProject && filterProject !== "ALL") params.set("project", filterProject);
+        if (filterStatusDropdown && filterStatusDropdown !== "ALL") params.set("status", filterStatusDropdown);
+        if (filterRemarkResolution && filterRemarkResolution !== "ALL") {
+          params.set("resolutionStatus", filterRemarkResolution);
+        }
+      }
+      const query = params.toString();
+      const res = await fetch(`/api/export/remarks${query ? `?${query}` : ""}`);
+      if (!res.ok) {
+        let message = "Failed to export entered remarks Excel file.";
+        try {
+          const errJson = await res.json();
+          if (errJson?.error) message = errJson.error;
+        } catch {}
+        throw new Error(message);
+      }
+
+      const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition") || "";
+      const match = disposition.match(/filename="([^"]+)"/);
+      const filename = match?.[1] || `${dateTag}_Inspection_Remarks.xlsx`;
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Remarks Excel export error:", err);
+      setActionError(err.message || "Failed to export entered remarks Excel file.");
+    } finally {
+      setExportingRemarks(false);
+    }
+  }
+
+  async function handleUpdateRemarkResolution(nextStatus) {
+    if (!isAdmin || !selectedInspection || updatingResolution) return;
+    setUpdatingResolution(true);
+    setActionError("");
+    try {
+      const res = await fetch("/api/export/remarks", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          inspectionId: selectedInspection.inspectionId,
+          status: nextStatus,
+          resolutionNote: resolutionNoteInput,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Failed to update remark resolution status.");
+      }
+
+      setSelectedInspection((prev) =>
+        prev ? { ...prev, remarkResolution: data.remarkResolution } : prev
+      );
+      setInspections((prev) =>
+        prev.map((item) =>
+          item.inspectionId === selectedInspection.inspectionId
+            ? { ...item, remarkResolution: data.remarkResolution }
+            : item
+        )
+      );
+    } catch (err) {
+      console.error("Remark resolution update error:", err);
+      setActionError(err.message || "Failed to update remark resolution status.");
+    } finally {
+      setUpdatingResolution(false);
     }
   }
 
@@ -417,6 +518,17 @@ export default function ApprovalPortal({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {isAdmin && (
+                    <button
+                      onClick={() => handleExportRemarksExcel()}
+                      disabled={exportingRemarks}
+                      className="font-body text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white flex items-center gap-1.5 shadow-sm transition-colors"
+                      title="Export entered remarks to Excel (.xlsx)"
+                    >
+                      <FileDown size={15} />
+                      <span>{exportingRemarks ? "Exporting..." : "Export Remarks (.xlsx)"}</span>
+                    </button>
+                  )}
                   <button
                     onClick={fetchQueue}
                     className="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors shadow-xs"
@@ -530,6 +642,22 @@ export default function ApprovalPortal({
                         <option value="Manager Technical">Manager Technical</option>
                         <option value="GM – HUG">GM – HUG</option>
                         <option value="VP – HUG">VP – HUG</option>
+                      </select>
+                    </div>
+
+                    {/* Remark Resolution Export Filter */}
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-slate-400">Remark Export:</span>
+                      <select
+                        value={filterRemarkResolution}
+                        onChange={(e) => setFilterRemarkResolution(e.target.value)}
+                        className="font-bold text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 focus:outline-none"
+                        title="Filter exported Row 12 remarks by resolution status"
+                      >
+                        <option value="ALL">All Remarks</option>
+                        <option value="OPEN">Open (Unresolved)</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="RESOLVED">Resolved</option>
                       </select>
                     </div>
                   </div>
@@ -690,6 +818,17 @@ export default function ApprovalPortal({
                       <Printer size={14} /> Generate PDF / Print Official Form
                     </button>
                   )}
+                  {isAdmin && (
+                    <button
+                      onClick={() => handleExportRemarksExcel(selectedInspection.inspectionId)}
+                      disabled={exportingRemarks}
+                      className="font-body text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white flex items-center gap-1.5 shadow-sm transition-colors"
+                      title="Export entered remarks for this inspection to Excel (.xlsx)"
+                    >
+                      <FileDown size={14} />
+                      <span>{exportingRemarks ? "Exporting..." : "Export Remarks (.xlsx)"}</span>
+                    </button>
+                  )}
 
                   <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 px-3 py-1.5 rounded-xl">
                     {selectedInspection.inspectionId}
@@ -819,13 +958,93 @@ export default function ApprovalPortal({
 
               {/* Remarks & Declaration Details */}
               <div className="grid sm:grid-cols-2 gap-5">
-                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs">
-                  <h4 className="font-display font-bold text-sm sm:text-base text-slate-900 mb-2 flex items-center gap-2">
-                    <PenTool size={16} className="text-blue-600" /> General Remarks & Notes
-                  </h4>
+                <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <h4 className="font-display font-bold text-sm sm:text-base text-slate-900 flex items-center gap-2">
+                      <PenTool size={16} className="text-blue-600" /> General Remarks & Notes (Row 12)
+                    </h4>
+                    {String(selectedInspection.generalRemarks || "").trim() && (() => {
+                      const resStatus = (selectedInspection.remarkResolution?.status || "OPEN").toUpperCase();
+                      const badgeCls =
+                        resStatus === "RESOLVED"
+                          ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                          : resStatus === "IN_PROGRESS"
+                          ? "bg-amber-100 text-amber-800 border-amber-200"
+                          : "bg-rose-100 text-rose-800 border-rose-200";
+                      return (
+                        <span className={`font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeCls}`}>
+                          {resStatus.replace("_", " ")}
+                        </span>
+                      );
+                    })()}
+                  </div>
+
                   <p className="font-body text-xs text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-100 min-h-[70px] whitespace-pre-wrap">
                     {selectedInspection.generalRemarks || "No general remarks recorded."}
                   </p>
+
+                  {String(selectedInspection.generalRemarks || "").trim() && (
+                    <div className="space-y-2.5 pt-1">
+                      {selectedInspection.remarkResolution?.status === "RESOLVED" && (
+                        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs font-body text-emerald-900">
+                          <span className="font-bold">Resolved</span>
+                          {selectedInspection.remarkResolution.resolvedBy
+                            ? ` by ${selectedInspection.remarkResolution.resolvedBy}`
+                            : ""}
+                          {selectedInspection.remarkResolution.resolvedAt
+                            ? ` on ${String(selectedInspection.remarkResolution.resolvedAt).slice(0, 10)}`
+                            : ""}
+                          {selectedInspection.remarkResolution.resolutionNote
+                            ? ` — ${selectedInspection.remarkResolution.resolutionNote}`
+                            : ""}
+                        </div>
+                      )}
+
+                      {isAdmin && (
+                        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                          <label className="block font-body text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                            Admin Remark Resolution Tracking
+                          </label>
+                          <input
+                            type="text"
+                            value={resolutionNoteInput}
+                            onChange={(e) => setResolutionNoteInput(e.target.value)}
+                            placeholder="Add resolution / closure note (optional)..."
+                            className="w-full text-xs font-body rounded-lg border border-slate-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300"
+                          />
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <button
+                              type="button"
+                              disabled={updatingResolution}
+                              onClick={() => handleUpdateRemarkResolution("RESOLVED")}
+                              className="font-body text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white transition-colors"
+                            >
+                              {updatingResolution ? "Saving..." : "Mark Resolved"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={updatingResolution}
+                              onClick={() => handleUpdateRemarkResolution("IN_PROGRESS")}
+                              className="font-body text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white transition-colors"
+                            >
+                              In Progress
+                            </button>
+                            {selectedInspection.remarkResolution?.status &&
+                              selectedInspection.remarkResolution.status !== "OPEN" && (
+                                <button
+                                  type="button"
+                                  disabled={updatingResolution}
+                                  onClick={() => handleUpdateRemarkResolution("OPEN")}
+                                  className="font-body text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 disabled:opacity-60 text-slate-700 transition-colors"
+                                >
+                                  Reopen
+                                </button>
+                              )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs">
