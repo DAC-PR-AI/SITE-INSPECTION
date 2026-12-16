@@ -7,6 +7,9 @@ export const dynamic = "force-dynamic";
 
 const VALID_RESOLUTION_STATUSES = ["OPEN", "IN_PROGRESS", "RESOLVED"];
 
+const isAdminSession = (session) =>
+  String(session?.role || "").trim().toLowerCase() === "admin";
+
 function stripHtml(text) {
   return String(text || "")
     .replace(/<[^>]*>/g, "")
@@ -25,7 +28,7 @@ export async function GET(req) {
     if (!session) {
       return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     }
-    if (session.role !== "Admin") {
+    if (!isAdminSession(session)) {
       return NextResponse.json(
         { error: "Access denied. Only Admin may export remarks Excel reports." },
         { status: 403 }
@@ -107,7 +110,7 @@ export async function PATCH(req) {
     if (!session) {
       return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     }
-    if (session.role !== "Admin") {
+    if (!isAdminSession(session)) {
       return NextResponse.json(
         { error: "Access denied. Only Admin may update remark resolution status." },
         { status: 403 }

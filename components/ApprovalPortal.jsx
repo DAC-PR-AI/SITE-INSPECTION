@@ -31,8 +31,14 @@ export default function ApprovalPortal({
   initialUserName = "Administrator",
   initialAuthenticated = true,
 }) {
-  const [selectedRole, setSelectedRole] = useState(initialRole);
-  const [userName, setUserName] = useState(initialUserName || (initialRole === "Admin" ? "Administrator" : initialRole));
+  const normalizedInitialRole = (() => {
+    const t = String(initialRole || "").trim();
+    return t.toLowerCase() === "admin" ? "Admin" : t || "Admin";
+  })();
+  const [selectedRole, setSelectedRole] = useState(normalizedInitialRole);
+  const [userName, setUserName] = useState(
+    initialUserName || (normalizedInitialRole === "Admin" ? "Administrator" : normalizedInitialRole)
+  );
   const [inspections, setInspections] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedInspection, setSelectedInspection] = useState(null);
@@ -46,7 +52,9 @@ export default function ApprovalPortal({
   const [filterRemarkResolution, setFilterRemarkResolution] = useState("ALL");
 
   // Role Login & Session Auth state
-  const [authenticatedRoles, setAuthenticatedRoles] = useState(initialAuthenticated ? { [initialRole]: true } : {});
+  const [authenticatedRoles, setAuthenticatedRoles] = useState(
+    initialAuthenticated ? { [normalizedInitialRole]: true } : {}
+  );
   const [showRoleAuthModal, setShowRoleAuthModal] = useState(!initialAuthenticated);
   const [roleAuthPin, setRoleAuthPin] = useState("");
   const [roleAuthError, setRoleAuthError] = useState("");
@@ -65,7 +73,7 @@ export default function ApprovalPortal({
   const [resolutionNoteInput, setResolutionNoteInput] = useState("");
   const [updatingResolution, setUpdatingResolution] = useState(false);
 
-  const isAdmin = selectedRole === "Admin";
+  const isAdmin = String(selectedRole || "").trim().toLowerCase() === "admin";
 
   useEffect(() => {
     if (!authenticatedRoles[selectedRole]) {
@@ -242,7 +250,8 @@ export default function ApprovalPortal({
         throw new Error(data.error || "Authentication failed. Please verify your password.");
       }
 
-      const assignedRole = data.role || selectedRole;
+      const rawRole = String(data.role || selectedRole || "").trim();
+      const assignedRole = rawRole.toLowerCase() === "admin" ? "Admin" : rawRole;
       setAuthenticatedRoles((prev) => ({ ...prev, [assignedRole]: true }));
       setSelectedRole(assignedRole);
       if (data.user?.name) setUserName(data.user.name);
